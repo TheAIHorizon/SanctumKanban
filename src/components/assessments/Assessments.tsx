@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { AssessmentLibrary, downloadCanvas, deleteFailedAttempts } from './AssessmentLibrary'
+import { ClassAssessmentGenerator } from './ClassAssessmentGenerator'
 import type { AssessmentQuestion } from '@/lib/assessments'
 
 type Question = Omit<AssessmentQuestion, 'correctIndex' | 'explanation' | 'sourceIds'> & Partial<Pick<AssessmentQuestion, 'correctIndex' | 'explanation' | 'sourceIds'>>
@@ -113,6 +114,7 @@ export function Assessments({ staff, userId, classes }: { staff: boolean; userId
       {staff && <label className="sm:col-span-2">Optional instructor reference material<textarea className={field} rows={4} maxLength={20000} value={references} onChange={e => setReferences(e.target.value)} placeholder="Paste course notes, excerpts, or expected procedures. Links alone are not fetched." /></label>}
       <p className="sm:col-span-2 text-sm text-muted-foreground">Uses the student’s assigned Doing/Done tickets with recorded activity in this date range, plus their own dated DCWF task notes. Ticket creation for someone else and whole-team reflections do not count as personal work. Up to 30 recent substantive tickets are used, including archived tickets. Questions avoid exact stems from the last five successful versions; topics can recur.</p>
       <Button disabled={busy || !studentId || !classId || course?.archived || versions.some(v => ['QUEUED', 'GENERATING'].includes(v.status))} onClick={generate}>Generate new {mode === 'EXAM' ? 'exam draft' : 'practice test'}</Button>
+      {staff && course && <ClassAssessmentGenerator key={course.id} classId={course.id} className={course.name} studentCount={course.students.length} archived={course.archived} mode={mode} from={from} to={to} references={references} busy={busy} onBusy={setBusy} onQueued={() => setRefresh(n => n + 1)} onOpen={openAssessment} />}
       {staff && !course && <p>Choose a specific course to generate a test or download a class batch. The library below can browse all courses.</p>}
       {course?.archived && <p>Archived course: saved tests are read only.</p>}
     </div>

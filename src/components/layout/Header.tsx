@@ -39,6 +39,7 @@ export function Header() {
               Dashboard
             </Button>
           </Link>
+          {user && user.role !== 'OBSERVER' && <Link href="/certificates"><Button variant="ghost" size="sm">Certificates</Button></Link>}
           {user && user.role !== 'OBSERVER' && <Link href="/assessments"><Button variant="ghost" size="sm">{user.role === 'ADMIN' ? 'Assessments' : 'Practice tests'}</Button></Link>}
           {(user?.role === 'ADMIN' || user?.role === 'TEAM_LEAD') && (
             <Link href="/reports">

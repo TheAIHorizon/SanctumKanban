@@ -9,6 +9,7 @@ import {
 
 const nonAdminRoles: HelpRole[] = ['MEMBER', 'TEAM_LEAD', 'OBSERVER']
 const publicSlugs = [
+  'course-certificates',
   'student-work-reports',
   'requests-and-bugs',
   'exports-and-assessments',
@@ -57,7 +58,7 @@ test('guide lookup is a strict slug allowlist and rejects path-like input', () =
 })
 
 test('catalogue is typed, complete, meaningful, and contains only renderable text blocks', () => {
-  assert.equal(HELP_GUIDES.length, 11)
+  assert.equal(HELP_GUIDES.length, 12)
   assert.deepEqual(HELP_GUIDES.map((guide) => guide.slug).sort(), [...publicSlugs, ...adminSlugs].sort())
 
   for (const guide of HELP_GUIDES) {

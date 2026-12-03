@@ -30,6 +30,40 @@ Accept exam freezes the version and records the accepting instructor/time plus w
 
 Archived classes allow reading existing versions and approved exam exports but reject new generation, submissions, edits and acceptance. A pending generation fails if the class is archived before the result is saved.
 
+## Generate assessments for an entire class
+
+Instructional staff open **Assessments**, select a specific active course, choose the test
+type, work dates and optional references, then click **Generate assessments for entire class**.
+Each enrolled student (Member or Team Lead) receives a separate personalized 25-question
+version based only on their own evidence. Admin/staff and Observer accounts are excluded.
+The individual generation button remains available.
+
+The results table lists queued students and explicit reasons for skipped students: a test
+already pending, a recent request, insufficient evidence, changed enrollment, or a full queue.
+Progress updates while the page is open. The persistent worker generates tests serially;
+queueing a class does not run simultaneous model requests. You can leave after the queue
+confirmation and find saved versions in the Assessment library by class or student. A later
+model failure appears as Failed and does not stop other students' jobs. A queued test is not
+a guarantee that the model will produce a valid exam.
+
+Retrying a request after a connection failure with the same settings reuses that request's
+saved versions. After a successful submission, another click requests new versions, subject
+to the pending-test and one-minute limits. If you reload after losing a response, check the
+library before starting a new batch. Skipped-result details are shown for the current page
+visit; saved assessments persist. Up to 500 students per class request and 1,000 pending tests
+are supported. The server resolves the roster and checks permissions; no student roster,
+evidence or answer keys are accepted from the browser. No database migration is required.
+
+Exams are drafts until individually accepted; class generation does not approve or publish
+them. Use **Export latest accepted exams for class** for Canvas, with the existing 100-quiz
+download limit. Practice mode creates private student practice tests instead.
+
+The assessment worker uses `AI_ASSESSMENT_MODEL`, defaulting to the exact alias
+`nemotron-3-super`. The operator must configure that alias on their chosen local/institutional
+provider; other installations can explicitly choose another compatible model. There is no
+silent switch to another model. Normal five-question calls retain the 180-second timeout
+and bounded smaller-batch recovery. Do not send student work to a new provider for testing.
+
 ## Runtime and update requirements
 
 The only database addition is `Assessment` plus its indexes and foreign keys to User and ClassWorkspace. The reviewed additive SQL is [schema/assessments-additive.sql](schema/assessments-additive.sql). Always compare against the actual NAS schema; this file is not permission to skip that check. Deleting a user or class also deletes associated assessments, consistent with those existing deletion semantics. Archiving preserves them.

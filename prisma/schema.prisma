@@ -69,6 +69,7 @@ model User {
 
   assessments Assessment[]
   supportPosts SupportPost[]
+  certificates CourseCertificate[]
 
   // NextAuth
   accounts Account[]
@@ -103,6 +104,9 @@ model ClassWorkspace {
   cohorts   Cohort[]
   resources ClassResource[]
   assessments Assessment[]
+  certificateTemplate CertificateTemplate?
+  certificateAssets CertificateAsset[]
+  certificates CourseCertificate[]
 
   @@index([archivedAt])
   @@index([createdById])
@@ -142,6 +146,8 @@ model Team {
   note           TeamNote?
   instructorFeedback InstructorFeedback[]
   feedbackReads      TeamFeedbackRead[]
+  certificateAssets CertificateAsset[]
+  certificates CourseCertificate[]
 
   @@index([classWorkspaceId])
   @@unique([classWorkspaceId, individualOwnerId])
@@ -685,4 +691,52 @@ model SupportPost {
 
   @@index([authorId, createdAt])
   @@index([status, createdAt])
+}
+
+// PostgreSQL backups include certificate images.
+model CertificateAsset {
+  id String @id @default(cuid())
+  classWorkspaceId String
+  teamId String?
+  kind String
+  mime String
+  width Int
+  height Int
+  data Bytes
+  uploadedById String
+  createdAt DateTime @default(now())
+  classWorkspace ClassWorkspace @relation(fields: [classWorkspaceId], references: [id], onDelete: Cascade)
+  team Team? @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  @@index([classWorkspaceId, kind, teamId, createdAt])
+}
+
+model CertificateTemplate {
+  classWorkspaceId String @id
+  revision Int @default(1)
+  config Json
+  updatedById String
+  updatedAt DateTime @updatedAt
+  classWorkspace ClassWorkspace @relation(fields: [classWorkspaceId], references: [id], onDelete: Cascade)
+}
+
+// Issued snapshots are immutable; revisions/new selections require a new version.
+model CourseCertificate {
+  id String @id @default(cuid())
+  classWorkspaceId String
+  teamId String
+  studentId String
+  createdById String
+  status String @default("DRAFT")
+  revision Int @default(1)
+  selection Json
+  snapshot Json?
+  approvedById String?
+  issuedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  classWorkspace ClassWorkspace @relation(fields: [classWorkspaceId], references: [id], onDelete: Cascade)
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  @@index([classWorkspaceId, studentId, createdAt])
+  @@index([classWorkspaceId, status])
 }

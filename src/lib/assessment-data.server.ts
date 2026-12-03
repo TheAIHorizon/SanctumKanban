@@ -40,21 +40,41 @@ export async function collectEvidence(db: PrismaClient | Prisma.TransactionClien
   }
   return selected
 }
-export async function queueAssessment(db: PrismaClient, user: { id: string; role: string }, input: { classId: string; studentId: string; from: string; to: string; mode: string; references?: string }) {
-  const { classId, studentId, mode } = input
-  if (!['PRACTICE', 'EXAM'].includes(mode) || (mode === 'EXAM' && user.role !== 'ADMIN')) throw new AssessmentError('Only instructional staff can create exam drafts.', 403)
+export const ASSESSMENT_QUEUE_LIMIT = 1000
+export type AssessmentInput = { classId: string; studentId: string; from: string; to: string; mode: string; references?: string }
+
+// All enqueue paths share this lock. The worker still generates one test at a time;
+// a class batch reserves queue space without sending simultaneous inference requests.
+export async function lockAssessmentQueue(tx: Prisma.TransactionClient) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(734626212)`
+}
+export async function queueAssessmentInTransaction(tx: Prisma.TransactionClient, user: { id: string; role: string }, input: AssessmentInput, id?: string) {
+  const { classId, studentId, mode, from, to } = input
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`assessment:${studentId}`}))`
+  await assessmentScope(tx, user, classId, studentId, true)
+  const references = user.role === 'ADMIN' ? input.references?.trim().slice(0, 20000) || null : null
+  if (id) {
+    const existing = await tx.assessment.findUnique({ where: { id } })
+    if (existing) {
+      if (existing.from !== from || existing.to !== to || existing.mode !== mode || existing.references !== references) throw new AssessmentError('This class request was already used with different settings. Start a new batch.', 409)
+      return { assessment: existing, reused: true }
+    }
+  }
+  const pending = await tx.assessment.findFirst({ where: { studentId, status: { in: ['QUEUED', 'GENERATING'] } } })
+  if (pending) throw new AssessmentError('A test for this student is already queued or generating. Wait for it to finish or cancel it.', 409)
+  const recent = await tx.assessment.findFirst({ where: { studentId, createdAt: { gt: new Date(Date.now() - 60_000) } } })
+  if (recent) throw new AssessmentError('Please wait a minute between new test requests.', 429)
+  if (await tx.assessment.count({ where: { status: { in: ['QUEUED', 'GENERATING'] } } }) >= ASSESSMENT_QUEUE_LIMIT) throw new AssessmentError('The assessment queue is full. Try again later.', 503)
+  const sources = await collectEvidence(tx, studentId, classId, from, to)
+  if (!sources.length || JSON.stringify(sources).length < 600) throw new AssessmentError('Not enough documented work to make a useful 25-question test. Add detailed work descriptions or personal task notes, or select a wider date range.')
+  const assessment = await tx.assessment.create({ data: { ...(id ? { id } : {}), studentId, classWorkspaceId: classId, createdById: user.id, mode, from, to, sources: sources as unknown as Prisma.InputJsonValue, references, promptVersion: ASSESSMENT_PROMPT_VERSION } })
+  return { assessment, reused: false }
+}
+export async function queueAssessment(db: PrismaClient, user: { id: string; role: string }, input: AssessmentInput) {
+  if (!['PRACTICE', 'EXAM'].includes(input.mode) || (input.mode === 'EXAM' && user.role !== 'ADMIN')) throw new AssessmentError('Only instructional staff can create exam drafts.', 403)
   const { from, to } = parseExportOptions(new URLSearchParams({ from: input.from, to: input.to }))
   return db.$transaction(async tx => {
-    // Serialize a student's requests, without holding any transaction during inference.
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`assessment:${studentId}`}))`
-    await assessmentScope(tx, user, classId, studentId, true)
-    const pending = await tx.assessment.findFirst({ where: { studentId, status: { in: ['QUEUED', 'GENERATING'] } } })
-    if (pending) throw new AssessmentError('A test for this student is already queued or generating. Wait for it to finish or cancel it.', 409)
-    const recent = await tx.assessment.findFirst({ where: { studentId, createdAt: { gt: new Date(Date.now() - 60_000) } } })
-    if (recent) throw new AssessmentError('Please wait a minute between new test requests.', 429)
-    if (await tx.assessment.count({ where: { status: { in: ['QUEUED', 'GENERATING'] } } }) >= 100) throw new AssessmentError('The assessment queue is full. Try again later.', 503)
-    const sources = await collectEvidence(tx, studentId, classId, from, to)
-    if (!sources.length || JSON.stringify(sources).length < 600) throw new AssessmentError('Not enough documented work to make a useful 25-question test. Add detailed work descriptions or personal task notes, or select a wider date range.')
-    return tx.assessment.create({ data: { studentId, classWorkspaceId: classId, createdById: user.id, mode, from, to, sources: sources as unknown as Prisma.InputJsonValue, references: user.role === 'ADMIN' ? input.references?.trim().slice(0, 20000) || null : null, promptVersion: ASSESSMENT_PROMPT_VERSION } })
-  }, { timeout: 15_000 })
+    await lockAssessmentQueue(tx)
+    return (await queueAssessmentInTransaction(tx, user, { ...input, from, to })).assessment
+  }, { timeout: 15_000, maxWait: 15_000 })
 }

@@ -37,6 +37,7 @@ export const config = {
     '/reports/:path*',
     '/help/:path*',
     '/assessments/:path*',
+    '/certificates/:path*',
     '/support/:path*',
   ],
 }

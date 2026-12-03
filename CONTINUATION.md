@@ -1,5 +1,14 @@
 # SanctumKanban — continuation guide for the next agent
 
+## Certificates and full-class assessments (December 3, 2026)
+
+The release adds /certificates with private PNG/JPEG uploads, class templates, selected Done work with DCWF alignment, instructor issuance, immutable snapshots, and individual/class HTML printing to PDF. It adds three tables; reviewed additive SQL is in prisma/migrations/20261203010000_course_certificates/migration.sql. See docs/course-certificates.md and the in-app Help guide for the workflow and limits. Images are stored in PostgreSQL and included in backups; generated exports must stay outside Git.
+
+Assessments now supports an administrator-only full-class request, explicit skips, progress and retry-safe saved versions. The existing worker continues serial generation with the configured nemotron-3-super model. See docs/course-assessments.md.
+
+Validation includes synthetic certificate browser/API checks, a 101-student class queue, existing individual-assessment/Canvas regressions, unit tests, type checks and production builds. Actual deployment status and backup paths belong in the private operations inventory; publication alone does not establish live acceptance. This release excludes unrelated pending DCWF and AI-coach development.
+
+
 ## Assessment usability and work-role reports (October 7, 2026)
 
 Assessment library entries explicitly open and focus their questions, including after loading. Accept/print/export actions appear before the questions; single-quiz exports expose Canvas type and points. Failed-only deletion is instructor-only, either one attempt or a specific active class, with confirmation; successful/running versions and source student work are preserved. See [the assessment guide](docs/course-assessments.md).

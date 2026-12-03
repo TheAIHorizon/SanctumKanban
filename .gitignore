@@ -53,3 +53,6 @@ prisma/seed-workload.ts
 
 # Private site inventory and operational records; never publish credentials/backups.
 .ops/
+
+# Generated exports can contain private student information.
+/output/

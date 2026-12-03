@@ -39,3 +39,6 @@ docker-compose*
 .ops/
 .hermes/
 *.dump
+
+# Generated exports can contain private student information.
+/output/
